@@ -1,0 +1,68 @@
+# embedded-loop
+
+An agent-facing skill for closed-loop firmware debugging.
+
+**Premise:** the agent wrote this firmware, and can build it, flash it, and read the target
+back. Without those three, this skill does not apply — see *Scope* below.
+
+**Claim:** in hardware, the hard part is not finding the cause. It is making sure the thing
+you measured is the thing you think you measured.
+
+## Why this is not another debugging checklist
+
+Software debugging and hardware debugging fail differently. Five differences, each one with
+a consequence that shows up as a rule in this skill:
+
+| In software | On hardware | What it forces |
+|---|---|---|
+| A test is cheap, repeatable, and leaves no trace | Flashing takes seconds and destroys the thermal and charge state you were observing | Minimise flashes; read, borrow, reset, and only then rebuild |
+| Reading state has no effect | Reads can clear flags, pop FIFOs, and acknowledge conversions | A read is not automatically safe; check the register's semantics first |
+| Restarting gives you the same state | A reset wipes the fault registers and moves every pin | Capture the evidence before resetting, and decide whether reset is physically safe |
+| The code is the truth | Code, vendor library, manual and silicon can all disagree | Four authorities, not one: intent, allowance, reality, and the document that outranks all three |
+| A wrong answer fails loudly | A wrong measurement **succeeds**: it returns a plausible number about the wrong thing | Anchor the measurement to a probe serial and an image identity, or the whole batch is void |
+
+## The borrow contract
+
+The technique this skill is known for: while the target is running, its peripherals are
+instruments you can borrow for one measurement and give back.
+
+Four lines, no signature, no whitelist:
+
+```
+Any borrow is one command.
+  - mutate and restore in the same invocation
+  - restore runs on every path, including failure
+  - the command prints: before / observed / after
+  - if the modification must outlive the command, it is not a borrow —
+    say what is modified, what is expected, how it ends, who is watching
+```
+
+What you write inside is your business. That is the point.
+
+## Scope
+
+Applies when you are the author of the firmware and can build, flash and read it. Does not
+apply to debugging a binary you cannot rebuild, to a target with no probe, or to a bench you
+cannot measure.
+
+## What's inside
+
+- `SKILL.md` — the loop, the gate, the cost ladder, the triage order, the prohibitions
+- `references/borrow.md` — borrowing peripherals; the transaction; what each instrument cannot tell you
+- `references/reset.md` — reset as the cheapest discriminator, and the evidence it destroys
+- `references/spec.md` — why the manual outranks the library, and the eight ways libraries are wrong
+- `references/pin-provenance.md` — intent vs allowance vs reality for one pin
+- `references/cpu-state.md` — where the CPU is, with one halt or with fifty samples
+- `references/transport.md` — probe identity, host pass-through, and who may execute what
+- `references/git-protocol.md` — measurements bind to commits; negative results belong in the message
+- `references/intake.md` — ask before you verify
+
+## Status: v0.1
+
+Content validity checked against three replayed incidents and one intake test. On-hardware
+behaviour is being validated; counterexamples and failed reproductions are the most useful
+thing you can send.
+
+## License
+
+MIT. See `LICENSE`.
