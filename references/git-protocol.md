@@ -21,9 +21,21 @@ No repo → stop, run one baseline commit, then start the loop.
 
 A measurement is only valid for one image. Make the image say which one it is:
 
-- embed a build identity string (commit, dirty flag, build time) in read-only data;
+- embed a build identity string (commit and dirty flag) in read-only data;
+- keep the build timestamp beside it as a diagnostic, not as part of the identity;
 - after flashing, read it back through the probe;
 - compare with `git rev-parse --short HEAD` plus the dirty flag.
+
+Build time is diagnostic, not identity. `__TIME__` makes every rebuild a different image:
+a measurement on the 13:40 build is not literally the same image as the 13:45 build at the
+same commit. Either make the identity deterministic (commit + dirty flag + build
+configuration) and keep the timestamp beside it, or re-measure after every rebuild. Do not
+call two different builds "the same image" because the commit matches.
+
+The identity is the commit the image was built from, not necessarily HEAD at measurement
+time. A docs-only or bench-only commit after the build makes HEAD differ while the image
+is unchanged. Record the firmware commit in the measurement commit, or rebuild from HEAD
+before the identity check.
 
 If they differ, stop. You are measuring a different image than the one you think.
 
