@@ -194,7 +194,7 @@ path (RM0008 §11.3.1 and §11.13.3). The body's core was therefore:
 write CR2 = ADON | TSVREFE      # power up + enable the internal channel
 sleep 1                         # tSTAB
 write CR2 = ADON | TSVREFE      # second ADON write: start the conversion
-wait EOC; read DR; discard      # first conversion after power-up is not the result
+wait EOC; read DR; discard      # first conversion was low here; discard and verify
 write CR2 = ADON | TSVREFE      # start again
 wait EOC; read DR               # this one is the measurement
 ```

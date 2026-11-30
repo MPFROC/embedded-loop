@@ -1,7 +1,7 @@
 # The specification
 
 The manual is not reference material you consult when stuck. It is the oracle. It is the
-only source in the loop that does not inherit the bug.
+only source in the loop that does not inherit the code's bug.
 
 ## What counts as the specification
 

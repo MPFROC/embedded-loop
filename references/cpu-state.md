@@ -17,7 +17,7 @@ Three of four branches close immediately.
 | `LR` / `EXC_RETURN` | `0xFFFFFFF1/F9/FD` on Cortex-M4F/M7 — which frame and which stack; the set differs on M0/M23/M33 |
 | `CFSR` / `HFSR` / `DFSR` | whether a fault was taken and of what kind |
 
-Exception number and IRQ number differ: **IRQ = exception − 16**. Probe output often
+Exception number and IRQ number differ: on Cortex-M, **IRQ = exception − 16**. Probe output often
 prints the IRQ, while `xPSR` holds the exception number. Getting this wrong by 16 is a
 classic wasted hour.
 
@@ -35,7 +35,7 @@ architectural, and they are the only place that says which handler is running.
 | PC in the startup default handler | an interrupt fired with no handler installed |
 | PC in a fault handler | a fault was taken; read the faults next, not the symptom |
 | PC oscillating between two unrelated handlers | interrupt load or priority inversion |
-| PC equals `0xFFFFFFFE` (lockup) | the core locked up; reset first, then read CFSR after the next occurrence |
+| PC equals `0xFFFFFFFE` (some debuggers) | the core locked up; lockup is a state, not a fixed PC value. Reset first, then read CFSR after the next occurrence |
 
 ## PC sampling: the profiler you already have
 
