@@ -59,6 +59,10 @@ bench you cannot measure.
 - `references/transport.md` — probe identity, host pass-through, and who may execute what
 - `references/git-protocol.md` — measurements bind to commits; negative results belong in the message
 - `references/intake.md` — ask before you verify
+- `examples/f103-jlink-openocd/` — one complete field session: gate, identity, ADC borrow, SWD recovery
+- `examples/borrow/` — a reference envelope and bodies that fail, time out, or break restore
+- `examples/commit-msg/` — the commit hook the protocol describes, and an installer
+- `evals/` — host-only tests for the three borrow invariants
 
 ## Status: v0.1
 

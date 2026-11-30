@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# commit-msg hook: a firmware-touching commit must carry its verdict.
+#
+# Install:
+#   examples/commit-msg/install.sh
+#
+# It is a local hook: .git/hooks is not cloned, so the installer is the
+# mechanism that makes it exist on a new checkout.
+set -euo pipefail
+
+msg_file="${1:?commit message file}"
+msg="$(cat "$msg_file")"
+
+# Firmware-touching: source, linker, or a build file.
+if git diff --cached --name-only | grep -qE '\.(c|h|s|S|ld)$|(^|/)CMakeLists\.txt$'; then
+    if ! printf '%s\n' "$msg" | grep -qE '^(Measured|Refuted):'; then
+        echo "commit-msg: firmware-touching commit needs a Measured: or Refuted: line" >&2
+        echo "  (docs-only commits are exempt)" >&2
+        exit 1
+    fi
+fi
+
+if printf '%s\n' "$msg" | grep -qE 'BENCH_|#region DEBUG'; then
+    echo "commit-msg: remove bench instrumentation markers from the message" >&2
+    exit 1
+fi
+
+exit 0

@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Reference borrow envelope. This is an example, not an interface.
+
+The contract is three invariants:
+  - one window: the body runs as one child process
+  - restore on every path, including failure and timeout
+  - print before / observed / after
+
+The body is any executable. It gets:
+  BORROW_TARGET   path to a JSON register file (the fake backend here)
+  BORROW_OUT      path to write its observation (one line)
+
+A real body talks to the probe; the JSON file exists so the envelope can be
+tested without hardware. Write your own envelope if this one does not fit.
+"""
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+
+
+class JsonTarget:
+    """A fake target: a JSON object of {hex_address: value}."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def _load(self):
+        with open(self.path) as f:
+            return json.load(f)
+
+    def read(self, addr):
+        return int(self._load().get(hex(addr), 0))
+
+    def write(self, addr, value):
+        data = self._load()
+        data[hex(addr)] = int(value)
+        with open(self.path, "w") as f:
+            json.dump(data, f, sort_keys=True)
+
+
+def _terminate(signum, _frame):
+    # Turn SIGTERM/SIGINT into an exception so the finally block restores.
+    raise SystemExit(128 + signum)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--target", required=True, help="JSON register file")
+    p.add_argument("--touch", required=True, help="comma-separated addresses")
+    p.add_argument("--body", required=True, help="executable body (a .py file here)")
+    p.add_argument("--timeout", type=float, default=2.0)
+    args = p.parse_args()
+
+    touch = [int(x, 0) for x in args.touch.split(",")]
+    target = JsonTarget(args.target)
+
+    signal.signal(signal.SIGTERM, _terminate)
+    signal.signal(signal.SIGINT, _terminate)
+
+    before = {hex(a): target.read(a) for a in touch}
+    observed_path = tempfile.mktemp(prefix="borrow-observed-")
+    env = os.environ.copy()
+    env["BORROW_TARGET"] = args.target
+    env["BORROW_OUT"] = observed_path
+
+    proc = subprocess.Popen([sys.executable, args.body], env=env)
+    timed_out = False
+    rc = None
+
+    try:
+        try:
+            rc = proc.wait(timeout=args.timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            proc.kill()
+            rc = proc.wait()
+    finally:
+        # The window closes here, on success, failure, timeout and signal.
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+        restore_errors = []
+        for addr in reversed(touch):
+            try:
+                target.write(addr, int(before[hex(addr)]))
+            except Exception as exc:  # keep restoring the rest
+                restore_errors.append(f"{hex(addr)}: {exc}")
+
+        after = {}
+        for addr in touch:
+            try:
+                after[hex(addr)] = target.read(addr)
+            except Exception as exc:
+                after[hex(addr)] = f"read failed: {exc}"
+
+        observed = None
+        if os.path.exists(observed_path):
+            with open(observed_path) as f:
+                observed = f.read().strip() or None
+            os.unlink(observed_path)
+
+        restored = after == before and not restore_errors
+        record = {
+            "before": before,
+            "observed": observed,
+            "after": after,
+            "restored": restored,
+            "body_exit": rc,
+            "timed_out": timed_out,
+            "restore_errors": restore_errors,
+        }
+        print(json.dumps(record, sort_keys=True))
+
+        if not restored:
+            return 3
+        if timed_out:
+            return 124
+        return 0 if rc == 0 else (rc if rc > 0 else 128 - rc)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
