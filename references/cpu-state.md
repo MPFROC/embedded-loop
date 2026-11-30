@@ -14,7 +14,7 @@ Three of four branches close immediately.
 | `xPSR.IPSR` (bits 8:0) | active exception number; **0 = thread mode** |
 | `SCB->ICSR` (`0xE000ED04`) | VECTACTIVE, the same number, read explicitly |
 | `MSP` / `PSP` + `CONTROL.SPSEL` | which stack is live, hence main versus handler |
-| `LR` / `EXC_RETURN` | `0xFFFFFFF1/F9/FD` — which frame and which stack |
+| `LR` / `EXC_RETURN` | `0xFFFFFFF1/F9/FD` on Cortex-M4F/M7 — which frame and which stack; the set differs on M0/M23/M33 |
 | `CFSR` / `HFSR` / `DFSR` | whether a fault was taken and of what kind |
 
 Exception number and IRQ number differ: **IRQ = exception − 16**. Probe output often
@@ -35,7 +35,7 @@ architectural, and they are the only place that says which handler is running.
 | PC in the startup default handler | an interrupt fired with no handler installed |
 | PC in a fault handler | a fault was taken; read the faults next, not the symptom |
 | PC oscillating between two unrelated handlers | interrupt load or priority inversion |
-| PC equals the lockup value | the core locked up; reset first, then read CFSR after the next occurrence |
+| PC equals `0xFFFFFFFE` (lockup) | the core locked up; reset first, then read CFSR after the next occurrence |
 
 ## PC sampling: the profiler you already have
 

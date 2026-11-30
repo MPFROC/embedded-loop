@@ -1,8 +1,9 @@
 # Borrowing the target as an instrument
 
-A running MCU exposes a memory-mapped peripheral fabric. The debug probe is a second,
-independent access path to that fabric that does not need the CPU's cooperation. That
-makes it the only observation channel that survives a hang, a fault, or a broken console.
+A running MCU exposes a memory-mapped peripheral fabric. The debug probe is a second access
+path to that fabric that does not need the CPU to execute. It still needs the bus clock,
+the peripheral's clock and the debug power domain to be alive — which is why it survives a
+hang, a fault or a broken console, but not a dead rail.
 
 **How to use this file.** The three invariants in the next section are binding. Everything
 else is reference: descriptions of what each borrowed instrument can and cannot tell you.

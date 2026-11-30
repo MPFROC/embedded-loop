@@ -51,8 +51,8 @@ Experiment: E-014
 The `Refuted:` line is not decoration. The expensive part of a debugging session is usually
 the hypotheses that were eliminated, not the one that survived, and a later session will
 happily re-run an eliminated experiment if nobody wrote it down. The commit is the only place
-that is both enforced and portable, so that is where the negative results live. Write
-`Refuted: none` when there were none.
+that is both portable and mechanically checkable, so that is where the negative results live.
+Write `Refuted: none` when there were none.
 
 Rules:
 
@@ -63,7 +63,7 @@ Rules:
 - After a fix, the branch is merged or discarded explicitly. No orphan branches that
   encode half-forgotten attempts.
 
-## Enforce it mechanically, or it will not happen
+## Make it mechanical, or it will not happen
 
 "Remember to write the measurement in the commit" is the same maintenance obligation as a
 markdown ledger, just moved somewhere easier to skip. Git only becomes a reliable store when
@@ -76,7 +76,8 @@ it refuses an incomplete commit:
 - the tag annotation written by a script from the last acceptance measurement, not by hand.
 
 The hook is the whole point. Without it, this file is advice; with it, the record exists
-whether or not anyone remembers.
+whether or not anyone remembers. Until the hook is installed in this repository, this
+section is a specification, not an enforcement.
 
 ## The one file
 

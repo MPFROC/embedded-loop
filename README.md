@@ -3,7 +3,8 @@
 An agent-facing skill for closed-loop firmware debugging.
 
 **Premise:** the agent wrote this firmware, and can build it, flash it, and read the target
-back. Without those three, this skill does not apply — see *Scope* below.
+back. The scope is one board, one probe, one operator. Without those, this skill does not
+apply — see *Scope* below.
 
 **Claim:** in hardware, the hard part is not finding the cause. It is making sure the thing
 you measured is the thing you think you measured.
@@ -15,35 +16,37 @@ a consequence that shows up as a rule in this skill:
 
 | In software | On hardware | What it forces |
 |---|---|---|
-| A test is cheap, repeatable, and leaves no trace | Flashing takes seconds and destroys the thermal and charge state you were observing | Minimise flashes; read, borrow, reset, and only then rebuild |
+| Most software tests are cheap, repeatable, and leave the process usable | Flashing takes seconds and destroys the thermal and charge state you were observing | Minimise flashes; read, borrow, reset, and only then rebuild |
 | Reading state has no effect | Reads can clear flags, pop FIFOs, and acknowledge conversions | A read is not automatically safe; check the register's semantics first |
-| Restarting gives you the same state | A reset wipes the fault registers and moves every pin | Capture the evidence before resetting, and decide whether reset is physically safe |
-| The code is the truth | Code, vendor library, manual and silicon can all disagree | Four authorities, not one: intent, allowance, reality, and the document that outranks all three |
+| A restart is a software event you can repeat at will | A reset wipes the fault registers, moves every pin, and can switch a load | Capture the evidence before resetting, and decide whether reset is physically safe |
+| The code is the truth | Code, vendor library, manual and silicon can all disagree | Three authorities, not one: intent (the code), allowance (the manual), reality (the silicon) |
 | A wrong answer fails loudly | A wrong measurement **succeeds**: it returns a plausible number about the wrong thing | Anchor the measurement to a probe serial and an image identity, or the whole batch is void |
 
 ## The borrow contract
 
-The technique this skill is known for: while the target is running, its peripherals are
+The technique this skill is built around: while the target is running, its peripherals are
 instruments you can borrow for one measurement and give back.
 
-Four lines, no signature, no whitelist:
+Three invariants, no signature, no whitelist:
 
 ```
-Any borrow is one command.
+Any borrow is one command:
   - mutate and restore in the same invocation
   - restore runs on every path, including failure
   - the command prints: before / observed / after
-  - if the modification must outlive the command, it is not a borrow —
-    say what is modified, what is expected, how it ends, who is watching
+
+If the modification must outlive the command, it is not a borrow —
+say what is modified, what is expected, how it ends, who is watching.
 ```
 
 What you write inside is your business. That is the point.
 
 ## Scope
 
-Applies when you are the author of the firmware and can build, flash and read it. Does not
-apply to debugging a binary you cannot rebuild, to a target with no probe, or to a bench you
-cannot measure.
+Applies when you are the author of the firmware, can build, flash and read it, and operate a
+single board through a single probe. Does not apply to debugging a binary you cannot
+rebuild, to a target with no probe, to multiple boards or probes in one session, or to a
+bench you cannot measure.
 
 ## What's inside
 
@@ -59,9 +62,9 @@ cannot measure.
 
 ## Status: v0.1
 
-Content validity checked against three replayed incidents and one intake test. On-hardware
-behaviour is being validated; counterexamples and failed reproductions are the most useful
-thing you can send.
+Content validity: three replayed incidents and one intake test, as reported by the author;
+the replays are not yet published. On-hardware behaviour is being validated; counterexamples
+and failed reproductions are the most useful thing you can send.
 
 ## License
 

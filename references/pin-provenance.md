@@ -12,7 +12,8 @@ assumption ends up overruling the manual.
 The rest of this file is about the first question. For the second, `references/spec.md` is
 the oracle — code never overrides it. For the third, read the register.
 
-Never answer from memory. For intent, answer from one of four sources, in this order.
+Never answer from memory. For intent, answer from the first three sources, in this order;
+the fourth is reality, and it has the final word.
 
 ## 1. The definition the drivers actually use
 

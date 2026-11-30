@@ -185,21 +185,26 @@ Put the recovery where it acts:
 #!/usr/bin/env bash
 # attach.sh — makes the probe present and proves the link, or exits non-zero
 set -euo pipefail
-SERIAL="${JLINK_SERIAL:-0123456789}"     # the one recorded at intake
+SERIAL="${JLINK_SERIAL:-0123456789}"          # the one recorded at intake
 BUSID="${USBIPD_BUSID:-2-1}"
+TARGET="${TARGET_CFG:-target/stm32g0x.cfg}"   # this exact part, not a family default
+LOG="$(mktemp)"
 
-# 1. is any probe present at all?
+# 1. is any probe present at all? (on a native host the device does not move)
 if ! lsusb | grep -qi segger; then
     usbipd.exe attach --wsl --busid "$BUSID"
     sleep 1
 fi
 
 # 2. is it this probe, and can it see the chip?
-openocd -f interface/jlink.cfg -c "transport select swd" \
-        -f target/stm32g0x.cfg \
-        -c "init" -c "halt" -c "reg pc" -c "resume" -c "shutdown" 2>&1 \
-  | tee /tmp/attach.log | grep -q "pc: 0x" \
-  || { echo "link not proven, see /tmp/attach.log"; exit 1; }
+#    `adapter serial` makes a wrong probe a hard failure, not a possibility.
+if ! openocd -f interface/jlink.cfg -c "transport select swd" \
+        -c "adapter serial $SERIAL" -f "$TARGET" \
+        -c "init" -c "halt" -c "reg pc" -c "resume" -c "shutdown" >"$LOG" 2>&1; then
+    echo "link not proven, see $LOG"; exit 1
+fi
+grep -q "pc: 0x" "$LOG" || { echo "link not proven, see $LOG"; exit 1; }
+echo "link proven: $SERIAL"
 ```
 
 Reading the serial back depends on what your probe CLI prints; compare it with the recorded

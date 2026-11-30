@@ -1,15 +1,16 @@
 ---
 name: embedded-loop
-description: Closed-loop firmware development and on-target debugging for work where you own the firmware source and can build and flash it yourself. Use when bringing up a board, chasing a bug that only appears on hardware, validating a peripheral or a measurement chain, or when a question about the physical world ("is it actually working?") needs to become a measurement instead of a guess.
+description: Closed-loop firmware development and on-target debugging for work where you own the firmware source, can build and flash it yourself, and operate one board through one probe. Use when bringing up a board, chasing a bug that only appears on hardware, validating a peripheral or a measurement chain, or when a question about the physical world ("is it actually working?") needs to become a measurement instead of a guess.
 ---
 
 # Embedded loop
 
-You are the author of this firmware. That is the whole advantage: you know what the
-pins should do because you wrote the code that configures them, and you can change
-the firmware instead of working around it.
+You are the author of this firmware, and the only operator: one board, one probe. That
+is the whole advantage: you know what the pins should do because you wrote the code that
+configures them, and you can change the firmware instead of working around it.
 
-The loop is: **intake → gate → plan → build → flash → observe → judge**. It is a loop,
+The loop is: **intake → gate → intent → observability → identify → ladder → experiment
+→ close**. Triage is entered when a rung fails, not run on every turn. It is a loop,
 not a checklist. Most turns never reach `flash`.
 
 ## How to read this
@@ -72,6 +73,10 @@ The intake checklist and the questions to ask: `references/intake.md`.
 If the gate fails, say exactly which item failed and what you need. A degraded loop
 that still pretends to observe is worse than no loop.
 
+Gate proof is once per session, per image: items 1–3 and 5 cost one build, one flash and one
+reset to establish, and do not need repeating for every measurement. The cost ladder below
+applies to the loop after the gate, not to the gate itself.
+
 Every gate item is verified **against the probe serial recorded at intake**. If a different
 device answers — or the same device on a different bus path — the gate has failed before
 you start.
@@ -86,10 +91,10 @@ cheapest rung that can answer the question.
 
 | Operation | Cost | Destroys |
 |---|---|---|
-| sample CPU state (PC, active exception) | ~0, one brief halt | nothing, but time stands still during the halt |
+| sample CPU state (PC, active exception) | ~0, one brief halt | nothing directly; the control loop freezes and a watchdog may fire |
 | read a register | usually ~0 | **usually** nothing — see below |
 | borrow a peripheral (read-modify-restore) | milliseconds | a pin's drive, briefly |
-| **reset** | 10–100 ms | firmware state and the control loop; **not** thermal or charge state |
+| **reset** | 10–100 ms | firmware state and the control loop; the thermal or charge state too, if the loop was holding it |
 | build and flash | seconds to minutes | everything, including the thermal soak and the image identity |
 
 **A read is not automatically non-destructive.** Reading can consume hardware state:
@@ -126,7 +131,7 @@ Exit: every planned measurement has a stated expected value.
 Decide how each claim will be checked, cheapest first:
 
 0. **ask where the CPU is** — sample PC and the active exception number, no mutation, no
-   flash, works on a dead target (`references/cpu-state.md`)
+   flash, works on a hung or faulted target (`references/cpu-state.md`)
 1. read a register through the probe (no flash, no firmware change)
 2. read live state the firmware already exposes (counter, status struct, ring buffer)
 3. add a permanent diagnostic path worth keeping (a status command, a black-box struct)
@@ -279,7 +284,8 @@ Exit: clean tree, tree builds, measurement recorded, hypothesis named in history
 The target is not only the device under test. While it is running, its peripherals are
 instruments you can borrow for one measurement and give back: an input pin is a level
 detector, an ADC a voltmeter, a timer a frequency counter, a bus master a prober, a DAC a
-stimulus source. No flash, and it still works on a hung or faulted target.
+stimulus source. No flash, and it still works on a hung or faulted target as long as the
+peripheral's clock and the debug domain are alive.
 
 It is also the most dangerous channel, because a register write can remove the drive from a
 pin that is holding a power stage on. Every borrow is a transaction bounded by one command.
@@ -337,7 +343,7 @@ Rules that follow:
   the current session, never as the repository's memory.
 - **Put the negative results in the commit.** The hypotheses that were eliminated cost more
   than the one that survived, and a later session will re-run them if they were not written
-  down. They go in the enforced `Refuted:` line, not in a file someone has to maintain.
+  down. They go in the `Refuted:` line, not in a file someone has to maintain.
 - **Recovery needs no journal.** The intended value of a register is the value the
   initialisation code writes. On resume, read it and compare. A transaction that died is
   repaired from code, not from a snapshot file.
@@ -409,10 +415,11 @@ plausible but wrong result.
   directory; if a generated file must change, say so explicitly.
 - Do not rewrite measured history (no rebase or hard reset of commits that carry
   measurements). Undo with revert.
-- Do not flash without proving the running image is the one you built.
+- Do not trust a measurement without proving the running image is the one you built.
 - Do not declare a fix from source inspection alone when the gate allows a measurement.
-- Do not declare a fix without a reset, when a reset is available and cheap. A symptom
-  that disappears only after reset was never fixed.
+- Do not declare a fix without a reset, when a reset is available and cheap. After a fix
+  there is no fault state left to capture; the reset is the test. A symptom that
+  disappears only after reset was never fixed.
 - Do not flash an image whose ELF you are not keeping. Without matching symbols the PC is
   a number, and most of the cheapest observations become unreadable.
 - Do not leave the target in a debugger-modified state, and do not rely on remembering
