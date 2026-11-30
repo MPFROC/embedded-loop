@@ -72,6 +72,8 @@ What the run established:
 - Reading `DR` clears EOC: `SR` went `0x12 → 0x10`.
 - Restore is a readback: both the success and the timeout printed `restored=1`, and all
   seven registers matched before and after.
+- After the restore `catch` fix, a re-run read raw=1897 / dummy=1617 and printed
+  `restored=1`; the failure body still timed out with `restored=1`.
 - The temperature is the weakest part: `DS5319` Table 51 gives V25 = 1.34–1.52 V and
   4.0–4.6 mV/°C. The two runs computed 7.5 °C and 16.5 °C at the same bench temperature.
   Report `raw`, the assumed Vdda and the constants, not an absolute °C.
