@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# pre-commit hook: reject bench instrumentation markers in staged code.
+# The commit-msg hook owns the message; this hook owns the diff.
+set -euo pipefail
+
+diff="$(git diff --cached -U0 -- '*.c' '*.h' '*.s' '*.S')"
+
+if grep -qE '^\+.*(BENCH_|#region DEBUG)' <<< "$diff"; then
+    echo "pre-commit: remove bench instrumentation markers from staged code" >&2
+    exit 1
+fi
+
+exit 0

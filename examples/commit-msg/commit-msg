@@ -1,28 +1,30 @@
 #!/usr/bin/env bash
 # commit-msg hook: a firmware-touching commit must carry its verdict.
 #
+# Enforced for source/linker/build changes:
+#   Measured: <number>
+#   Refuted: <what was eliminated>   (or "Refuted: none")
+#   Experiment: <id>
+#
+# The subject line is the hypothesis. Tag annotation is a release-script
+# concern, not a commit-msg concern. Bench instrumentation markers in staged
+# code are rejected by the pre-commit hook.
+#
 # Install:
 #   examples/commit-msg/install.sh
-#
-# It is a local hook: .git/hooks is not cloned, so the installer is the
-# mechanism that makes it exist on a new checkout.
 set -euo pipefail
 
 msg_file="${1:?commit message file}"
 msg="$(cat "$msg_file")"
+changed="$(git diff --cached --name-only)"
 
-# Firmware-touching: source, linker, or a build file.
-if git diff --cached --name-only | grep -qE '\.(c|h|s|S|ld)$|(^|/)CMakeLists\.txt$'; then
-    if ! printf '%s\n' "$msg" | grep -qE '^(Measured|Refuted):'; then
-        echo "commit-msg: firmware-touching commit needs a Measured: or Refuted: line" >&2
-        echo "  (docs-only commits are exempt)" >&2
-        exit 1
-    fi
-fi
-
-if printf '%s\n' "$msg" | grep -qE 'BENCH_|#region DEBUG'; then
-    echo "commit-msg: remove bench instrumentation markers from the message" >&2
-    exit 1
+if grep -qE '\.(c|h|s|S|ld)$|(^|/)CMakeLists\.txt$' <<< "$changed"; then
+    for field in 'Measured:' 'Refuted:' 'Experiment:'; do
+        if ! grep -qE "^${field}" <<< "$msg"; then
+            echo "commit-msg: firmware-touching commit needs a ${field} line" >&2
+            exit 1
+        fi
+    done
 fi
 
 exit 0

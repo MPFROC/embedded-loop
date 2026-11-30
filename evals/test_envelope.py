@@ -67,6 +67,27 @@ def main():
         check("success before==after", rec.get("before") == rec.get("after"), str(rec))
         check("success observed", rec.get("observed") == "0x42", str(rec))
 
+        # 1b. A non-Python executable body: the docstring must be true.
+        target = target_file(d)
+        rc, rec = run(target, "body-shell.sh")
+        check("shell body exit 0", rc == 0, f"rc={rc}")
+        check("shell body observed", rec.get("observed") == "shell-ok", str(rec))
+
+        # 1c. A write outside the declared set is reported.
+        target = target_file(d)
+        rc, rec = run(target, "body-undeclared.py")
+        check("undeclared exit 3", rc == 3, f"rc={rc}")
+        check("undeclared reported", "0x108" in rec.get("undeclared_writes", []), str(rec))
+        check("undeclared not restored", rec.get("restored") is False, str(rec))
+
+        # 1d. A forked child must not survive the window.
+        target = target_file(d)
+        rc, rec = run(target, "body-fork.py", timeout=0.5)
+        time.sleep(1.2)
+        check("fork timeout exit 124", rc == 124, f"rc={rc}")
+        check("fork restored", rec.get("restored") is True, str(rec))
+        check("fork no orphan", not os.path.exists(target + ".orphan"), target + ".orphan")
+
         # 2. Body failure: the body exits 7, the envelope still restores.
         target = target_file(d)
         rc, rec = run(target, "body-fail.py")

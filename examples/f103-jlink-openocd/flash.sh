@@ -2,6 +2,7 @@
 # Flash and verify, then stop. Reset is a separate, observable step:
 # `program ... reset exit` failed at the reset step on this J-Link/OpenOCD
 # while the flash itself verified. Do not treat that as a failed flash.
+# After reset, run identify.sh to compare the image with the firmware commit.
 #
 # Usage: JLINK_SERIAL=... ./flash.sh [elf]
 set -euo pipefail

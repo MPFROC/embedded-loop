@@ -5,7 +5,7 @@ on:
   pull_request:
 
 jobs:
-  envelope:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,3 +14,16 @@ jobs:
           python-version: "3.11"
       - name: Borrow envelope (host only)
         run: python3 evals/test_envelope.py
+      - name: Commit hooks
+        run: bash evals/test_hook.sh
+      - name: Local links
+        run: python3 evals/check_links.py
+      - name: Python syntax
+        run: python3 -m py_compile examples/borrow/*.py evals/*.py
+      - name: Shell syntax
+        run: |
+          for f in examples/borrow/*.sh examples/f103-jlink-openocd/*.sh \
+                   examples/commit-msg/*.sh examples/commit-msg/commit-msg \
+                   examples/commit-msg/pre-commit; do
+            bash -n "$f"
+          done

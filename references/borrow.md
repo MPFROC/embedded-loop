@@ -56,6 +56,10 @@ register first is a convenience rather than a separate step.
 - **Printed evidence.** The command prints the value before, the value measured, and the
   value after the restore. That output is the record; no file has to be written.
 
+**MUST**: the declared set is the restore set. A write outside it is not a borrow; it is a
+declared intervention. On a real target the envelope cannot see the debugger's writes, so
+the declaration is the only thing that makes the restore possible.
+
 | The command must contain | Because |
 |---|---|
 | read before the write | otherwise you cannot prove what you changed |

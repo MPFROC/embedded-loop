@@ -37,9 +37,20 @@ Output is one JSON line:
 | `body-fail.py` | a non-zero body exit still restores; the exit code survives |
 | `body-timeout.py` | a hung body is killed and the target is restored |
 | `body-restore-fails.py` | a restore write that fails is reported, exit 3 |
+| `body-shell.sh` | a non-Python executable body runs (the docstring is true) |
+| `body-undeclared.py` | a write outside `--touch` is reported, exit 3 |
+| `body-fork.py` | a forked child dies with the process group |
 
-`evals/test_envelope.py` runs all four, plus SIGTERM, and checks 15 assertions. It needs
+`evals/test_envelope.py` runs all of them, plus SIGTERM, and checks 23 assertions. It needs
 no probe and no firmware.
+
+The envelope diffs the whole target before and after. A write outside `--touch` shows up as
+`undeclared_writes` and exits 3. On a real target the debugger's writes are not visible to
+the envelope; the declared set is the restore set, and anything else is a declared
+intervention, not a borrow.
+
+A non-Python body needs a shebang and the executable bit, or pass
+`--interpreter "tclsh"` (or `bash`, `python3`) as the command prefix.
 
 ## What not to copy
 

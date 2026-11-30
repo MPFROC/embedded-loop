@@ -88,9 +88,19 @@ What the run established:
 
 - `build.sh`, `flash.sh`, `attach.sh` — the commands that ran, with the serial and target
   config as defaults. Adapt the paths; keep the serial.
+- `identify.sh` — reads `g_build_identity` back and compares it with the firmware commit;
+  pass `EL:<firmware-commit>:0` when HEAD is a bench-only commit after the build.
 - `borrow-adc.tcl`, `borrow-adc-fail.tcl` — the bodies. Copy the envelope, not the
   register values.
 - `findings.md` — the physical facts that can invalidate earlier measurements.
+
+`attach.sh` asserts DPIDR and a 3.0–3.6 V target before it calls the link proven. The last
+run printed:
+
+```
+link proven: serial=000063728956 dpidr=0x1ba01477 vtarget=3.300V
+identity ok: EL:6d09bef:0
+```
 
 `jlink serial` is specific to OpenOCD's J-Link driver; another driver will use another
 flag. The invariant is the one in `references/transport.md`: a wrong serial must fail.

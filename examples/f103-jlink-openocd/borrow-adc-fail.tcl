@@ -23,6 +23,11 @@ proc hex32 {v} {
     return [format "0x%08x" $v]
 }
 
+proc safe_rd {addr} {
+    if {[catch {rd32 $addr} v]} { return "ERR:$v" }
+    return $v
+}
+
 set before_cfgr  [rd32 $RCC_CFGR]
 set before_apb2  [rd32 $RCC_APB2ENR]
 set before_cr1   [rd32 $ADC1_CR1]
@@ -77,29 +82,44 @@ if {[catch {
     echo "MEASURE FAILED: $err"
 }
 
-# restore on every path, then verify
-wr32 $ADC1_CR2    $before_cr2
-wr32 $ADC1_SQR3   $before_sqr3
-wr32 $ADC1_SQR1   $before_sqr1
-wr32 $ADC1_SMPR2  $before_smpr2
-wr32 $ADC1_CR1    $before_cr1
-wr32 $RCC_CFGR    $before_cfgr
-wr32 $RCC_APB2ENR $before_apb2
+# restore on every path: one failed write must not skip the rest
+set restore_errors {}
+foreach {addr val} [list \
+    0x40012408 $before_cr2 \
+    0x40012434 $before_sqr3 \
+    0x4001242C $before_sqr1 \
+    0x40012410 $before_smpr2 \
+    0x40012404 $before_cr1 \
+    0x40021004 $before_cfgr \
+    0x40021018 $before_apb2 \
+] {
+    if {[catch {wr32 $addr $val} err]} {
+        lappend restore_errors "$addr: $err"
+    }
+}
 
-set after_cr2    [rd32 $ADC1_CR2]
-set after_sqr3   [rd32 $ADC1_SQR3]
-set after_sqr1   [rd32 $ADC1_SQR1]
-set after_smpr2  [rd32 $ADC1_SMPR2]
-set after_cr1    [rd32 $ADC1_CR1]
-set after_cfgr   [rd32 $RCC_CFGR]
-set after_apb2   [rd32 $RCC_APB2ENR]
+set after_cr2    [safe_rd $ADC1_CR2]
+set after_sqr3   [safe_rd $ADC1_SQR3]
+set after_sqr1   [safe_rd $ADC1_SQR1]
+set after_smpr2  [safe_rd $ADC1_SMPR2]
+set after_cr1    [safe_rd $ADC1_CR1]
+set after_cfgr   [safe_rd $RCC_CFGR]
+set after_apb2   [safe_rd $RCC_APB2ENR]
 
 set restored [expr {
-    $after_cr2 == $before_cr2 && $after_sqr3 == $before_sqr3 &&
-    $after_sqr1 == $before_sqr1 && $after_smpr2 == $before_smpr2 &&
-    $after_cr1 == $before_cr1 && $after_cfgr == $before_cfgr &&
-    $after_apb2 == $before_apb2
+    [string equal $after_cr2 $before_cr2] &&
+    [string equal $after_sqr3 $before_sqr3] &&
+    [string equal $after_sqr1 $before_sqr1] &&
+    [string equal $after_smpr2 $before_smpr2] &&
+    [string equal $after_cr1 $before_cr1] &&
+    [string equal $after_cfgr $before_cfgr] &&
+    [string equal $after_apb2 $before_apb2] &&
+    [llength $restore_errors] == 0
 }]
+
+if {[llength $restore_errors] > 0} {
+    echo "RESTORE ERRORS: $restore_errors"
+}
 
 if {$raw >= 0} {
     set vdda 3.3

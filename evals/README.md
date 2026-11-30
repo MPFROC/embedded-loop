@@ -13,7 +13,9 @@ They test the three invariants, not the experiment:
 - before / observed / after printed, and `restored` is a readback.
 
 The bodies are in `examples/borrow/`. The restore-failure body chmods the target read-only
-so the envelope must report `restored=false` and exit 3.
+so the envelope must report `restored=false` and exit 3. The undeclared body writes outside
+`--touch`; the envelope diffs the whole target and reports `undeclared_writes`. The fork
+body proves the process group is killed, not just the direct child.
 
 This is a pre-check, not a hardware attestation. It proves the envelope holds; it does not
 prove a measurement on a board. The field session in `examples/f103-jlink-openocd/` is the
