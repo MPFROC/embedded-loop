@@ -80,6 +80,8 @@ bus init` is a finding; "it sometimes fails" is not.
 - a latched hardware protection (over-current, thermal) that needs power removal;
 - a damaged or mis-soldered part;
 - a debug port that has been disabled by configuration;
+- a firmware that disables its own debug port during startup (SWJ_CFG, option bytes,
+  low-power debug), so the next attach fails even though the reset itself succeeded;
 - a fault caused by the reset itself (for example a boot pin sampled at the wrong level).
 
 If reset does not change the symptom, that is information: move down the triage order,
@@ -114,3 +116,6 @@ afterwards.
   intermittent.
 - Report which reset you used and what it does not clear. A warm reset is not a power
   cycle, and saying so prevents a wrong conclusion later.
+- If the probe does not answer after a reset, do not reset again: re-attach and read
+  DPIDR, then use the boot-mode pin to bypass the firmware. A reset you cannot observe
+  is not a discriminator.

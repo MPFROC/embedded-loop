@@ -45,6 +45,32 @@ Two consequences that hold everywhere:
 
 Never let question 1 and question 2 share an answer. "Cannot connect" is not a diagnosis.
 
+## When the probe is present but the tool says it is not
+
+On Linux the two commonest false negatives are a permission problem and a USB/IP
+session. Both are transport, and both look like "no probe".
+
+```
+lsusb -d 1366:0105                      # J-Link example; use your VID:PID
+lsusb -v -d 1366:0105 | grep iSerial    # the serial, for the intake record
+lsusb -t                                # vhci_hcd means USB/IP, not a local port
+ls -l /dev/bus/usb/BBB/DDD              # root-only node: the tool cannot open it
+pgrep -a udev; ls /run/udev/control     # no udev: the rule you wrote is inert
+```
+
+- `pyocd list` prints "No available debug probes" both when no probe is attached and
+  when the device node is root-only. It is not an answer to question 1.
+- If `lsusb -t` shows `vhci_hcd`, the device is remote. A rule on this host cannot
+  fix a stale session; re-attach on the host that owns the USB/IP server, then
+  re-read the serial and the device node.
+- A udev rule is a file, not a fix. Verify it by opening the device, not by checking
+  that the file exists. On a host without udev, use a one-time ownership/permission
+  fix for the session and record it as an intervention.
+- Probe serial selection is driver-specific. OpenOCD's J-Link driver takes
+  `jlink serial <serial>`; `adapter serial` is not implemented by every driver.
+  The invariant is the one that matters: a wrong serial must fail, and the serial
+  must be the one recorded at intake.
+
 ## L0 signals
 
 Any of these means transport, not firmware:
@@ -94,6 +120,22 @@ Retrying is allowed only when it is safe, and it is usually not:
 | report the retries | hide the retries from the record |
 
 A retry that succeeds against a different serial is a wrong result, not a lucky one.
+
+## A flash can end in a probe that no longer answers
+
+`program ... verify` and `reset` are separate operations. A reset step that returns
+`DP initialisation failed`, followed by `cannot read IDR` on the next attach, is not a
+failed flash: verify passed. Re-attach and read DPIDR before concluding the target is
+dead.
+
+If the probe worked before the flash and not after, and the part has a boot mode pin,
+boot the system loader (BOOT0=1 on STM32F1) and try again. If the DP answers there, the
+firmware disabled the debug port; the recovery is a mass erase from the loader, not
+another reset. A generated `NOJTAG`/`SWJ_CFG=010` write can do this on a clone even
+though the family manual says it keeps SWD.
+
+No recovery path, no flash. The boot mode pin, connect-under-reset, or a mass erase is
+a precondition, not a trick to find after the probe is gone.
 
 ## Authorization: who executes a host action
 
@@ -149,7 +191,7 @@ machines:
 | Symptom | Broken half | Needs |
 |---|---|---|
 | probe absent from enumeration | pass-through attach (host side) | host user rights, not root on the target side |
-| probe present, open fails with permission denied | device node permissions | root or a udev rule on the target side |
+| probe present, open fails with permission denied | device node permissions | root or a udev rule on the host that owns the USB device |
 | probe present, opens, wrong serial | attached to the wrong device | re-attach the right bus id, then re-verify |
 | probe disappears mid-session | host power management or hub re-enumeration | host policy change, outside the session |
 
@@ -197,9 +239,10 @@ if ! lsusb | grep -qi segger; then
 fi
 
 # 2. is it this probe, and can it see the chip?
-#    `adapter serial` makes a wrong probe a hard failure, not a possibility.
+#    OpenOCD's jlink driver uses `jlink serial`; `adapter serial` is not
+#    implemented by every driver. A wrong serial must fail here.
 if ! openocd -f interface/jlink.cfg -c "transport select swd" \
-        -c "adapter serial $SERIAL" -f "$TARGET" \
+        -c "jlink serial $SERIAL" -f "$TARGET" \
         -c "init" -c "halt" -c "reg pc" -c "resume" -c "shutdown" >"$LOG" 2>&1; then
     echo "link not proven, see $LOG"; exit 1
 fi

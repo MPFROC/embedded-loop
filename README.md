@@ -62,6 +62,13 @@ bench you cannot measure.
 
 ## Status: v0.1
 
+Field-tested once on an STM32F103C8T6 through a J-Link OB over USB/IP: the gate, image
+identity, halt/reset, and a seven-register ADC borrow, including restore after a
+deliberately failed measurement. The session's two headline transport facts are now in
+`references/transport.md`: OpenOCD's J-Link driver uses `jlink serial`, not `adapter
+serial`, and a CubeMX-generated `NOJTAG` call can disable SWD on a clone after reset
+(recovered via BOOT0 + mass erase).
+
 Content validity: three replayed incidents and one intake test, as reported by the author;
 the replays are not yet published. On-hardware behaviour is being validated; counterexamples
 and failed reproductions are the most useful thing you can send.

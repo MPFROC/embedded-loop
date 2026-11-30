@@ -64,10 +64,10 @@ The intake checklist and the questions to ask: `references/intake.md`.
 | # | Requirement | How to verify | If it fails |
 |---|---|---|---|
 | 1 | **Build from a clean tree, from the command line** | delete the build dir, run the exact command recorded in intake, confirm the artifact timestamp is new | stop; report the missing toolchain or the GUI-only step |
-| 2 | **Flash without a human** | run the flash command recorded in intake, then read back the programmed image or a known register | stop; do not fall back to "ask the user to click download" and then keep debugging |
+| 2 | **Flash without a human** | run the flash command recorded in intake, read back the programmed image or a known register, then re-attach and read DPIDR | stop; do not fall back to "ask the user to click download" and then keep debugging |
 | 3 | **Read the target** | halt, read one register, resume | stop; without readback every observation is a guess |
 | 4 | **Version control is present and clean** | `git status --porcelain` is empty, or the dirt is the declared experiment | stop and initialise a repo with one baseline commit |
-| 5 | **Reset works through the probe** | issue a reset, halt at the reset vector, read one register | stop; without reset you cannot separate state from code |
+| 5 | **Reset works through the probe** | issue a reset, halt at the reset handler (the reset vector's target), read the vector table and one register | stop; without reset you cannot separate state from code |
 | 6 | **The specification is at hand** | you can open the reference manual for this exact part and silicon revision and quote a section number | stop register-level work; restrict yourself to whole-system observations and say what document you need |
 
 If the gate fails, say exactly which item failed and what you need. A degraded loop
@@ -76,6 +76,11 @@ that still pretends to observe is worse than no loop.
 Gate proof is once per session, per image: items 1–3 and 5 cost one build, one flash and one
 reset to establish, and do not need repeating for every measurement. The cost ladder below
 applies to the loop after the gate, not to the gate itself.
+
+Flash and reset are different operations. A `program ... reset` that fails at the reset step
+is not a failed flash; `verify` already passed. Re-attach, read DPIDR, and only then decide
+whether the target is dead. A firmware that disables its own debug port (SWJ_CFG on STM32F1,
+option bytes, low-power debug) produces the same symptom as a broken probe.
 
 Every gate item is verified **against the probe serial recorded at intake**. If a different
 device answers — or the same device on a different bus path — the gate has failed before
@@ -152,6 +157,9 @@ Flash, then **prove what is running before you trust any measurement**:
 - if it does not match the tree you built from, stop — you are measuring something else.
 
 The commit is the record. A measurement without a commit is not data.
+
+If the reset step fails after a verified flash, stop and recover. A probe that cannot
+re-attach is a transport failure, not a measurement.
 
 Exit: running image identity matches the built tree, after at least one reset.
 
@@ -422,6 +430,9 @@ plausible but wrong result.
   disappears only after reset was never fixed.
 - Do not flash an image whose ELF you are not keeping. Without matching symbols the PC is
   a number, and most of the cheapest observations become unreadable.
+- Do not flash an image that changes the debug pin configuration, disables the debug port,
+  or enters a low-power debug state without a proven recovery path: boot-mode pin,
+  connect-under-reset, or mass erase from the loader.
 - Do not leave the target in a debugger-modified state, and do not rely on remembering
   that you restored it — verify by readback.
 

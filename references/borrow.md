@@ -26,7 +26,10 @@ by construction:
 - read-to-clear status registers lose the flag the moment you read it;
 - FIFO and data registers pop or acknowledge when read, so a read is a consume;
 - some interfaces advance a state machine on a read;
-- a read can steal a byte from DMA, or race the firmware that owns the register.
+- a read can steal a byte from DMA, or race the firmware that owns the register;
+- a peripheral whose clock is off can read as 0 instead of returning a bus error. On
+  this F103, ADC1 with its APB2 clock disabled read SR=0 and DR=0, while a real
+  conversion later returned 1868 counts. The 0 was "no clock", not 0 V.
 
 If you cannot say whether a specific read is destructive, look it up before using it. A read
 that consumed the flag you were about to observe has already destroyed the evidence — and
@@ -176,6 +179,43 @@ Two habits that matter more than the table:
 - **A reading you cannot explain is a finding.** If the value does not follow from your
   model of the circuit, write it down as an open question before moving on. The cheapest
   route to a real fault is often the datum that refused to fit.
+
+## Worked example: one ADC borrow, and what it taught
+
+The body is written for this board; the envelope is still the three invariants. This is
+what a real one looked like on an STM32F103C8T6: read the internal temperature sensor
+through ADC1, which the firmware never uses, and give the seven touched registers back.
+
+The F1 start sequence is not the F4 one. The ADC powers up on the first write of `ADON`,
+and a conversion starts on the **second** write of `ADON`; `SWSTART` alone is not the F1
+path (RM0008 §11.3.1 and §11.13.3). The body's core was therefore:
+
+```
+write CR2 = ADON | TSVREFE      # power up + enable the internal channel
+sleep 1                         # tSTAB
+write CR2 = ADON | TSVREFE      # second ADON write: start the conversion
+wait EOC; read DR; discard      # first conversion after power-up is not the result
+write CR2 = ADON | TSVREFE      # start again
+wait EOC; read DR               # this one is the measurement
+```
+
+Three facts came out of the run, and all three belong in the result:
+
+- **The first conversion was wrong.** On this board the discarded first read was 1502
+  counts and the second was 1868, about 0.3 V apart. A body that trusts the first
+  conversion returns a plausible number about the wrong thing.
+- **Reading `DR` consumed the flag.** `SR` read `0x12` before the data read and `0x10`
+  after it: EOC was cleared by the read. A later read of `SR` would have said "no
+  conversion" about a conversion that happened.
+- **The restore is a readback.** The successful run printed
+  `BORROW raw=1868 ... restored=1`, and the deliberately broken body printed
+  `MEASURE FAILED: EOC timeout (SR=0x00000000)` followed by the same `restored=1`.
+  The timeout was information; the transaction still closed.
+
+The computed temperature is the weakest part of the result. `DS5319` Table 51 gives
+V25 = 1.34–1.52 V and 4.0–4.6 mV/°C, so a single conversion with the typical constants
+says more about the constants than about the junction. Report `raw`, the assumed Vdda,
+and the constants; do not report "7.5 °C" as if it were the room.
 
 ## Halting
 

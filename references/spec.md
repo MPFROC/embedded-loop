@@ -60,6 +60,13 @@ classes of defect, roughly in order of how often they matter:
 8. **Init order between coupled peripherals.** DMA armed before the stream, timer source
    selected after the counter started, analog switch configured after the ADC.
 
+### A snippet is not the manual either
+
+The F1 ADC starts a conversion on the **second** write of `ADON`, not on `SWSTART` alone
+(RM0008 §11.3.1 and §11.13.3). A body written from the F4 habit times out with EOC=0; the
+timeout is a fact about the snippet, not about the ADC. Read the part's own sequence
+before concluding the peripheral is broken.
+
 When the symptom contradicts the code, check level 4 (library) before rewriting the
 application. It is rarer than a code bug, but it is the one that survives every rewrite
 of your own logic.
@@ -75,7 +82,10 @@ limits explain symptoms that look like software:
   register bug;
 - a maximum slew requirement explains a clock line that only reaches half amplitude;
 - a settling or recovery time explains why the second conversion is wrong;
-- a current or thermal limit explains a part that works until it warms up.
+- a current or thermal limit explains a part that works until it warms up;
+- an uncalibrated sensor's spread is part of the measurement: DS5319 Table 51 gives
+  V25 = 1.34–1.52 V and 4.0–4.6 mV/°C, so a computed temperature without those
+  conditions is a number, not a measurement.
 
 Read these before proposing a fix that changes timing or drive strength. A fix that
 contradicts an absolute maximum is not a fix.

@@ -56,7 +56,13 @@ Caveats, all of which change the interpretation:
 - a single sample inside a handler means the halt landed there, not that the code is
   stuck there;
 - a target that is being reset or that has just faulted gives a sample of the fault path,
-  not of the workload.
+  not of the workload;
+- while halted, the loop's own counters do not advance: a 1.2 s halt of a 500 ms loop read
+  the same count twice, and only resume moved it. A counter read at a halt is a state
+  sample, not a rate;
+- a `.bss` counter read at the reset vector is uninitialized RAM, not a measurement: the
+  same address read `0x7e9dd9b7` before startup and `0x10` after the loop ran. The address
+  was valid; the time was not.
 
 ## Reset plus this
 

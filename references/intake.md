@@ -30,6 +30,8 @@ bundled toolchain at `/…/14.3.1+st.2` and a `Release` preset — use those?" i
 | output artifact (ELF) path | symbolising PC and variables | build tree | must be kept with the flashed image |
 | flash command and verify step | gate item 2 | vendor tool, open probe | exact command, and how it reports success |
 | probe type and serial | gate items 2–5 | `lsusb`, probe CLI list | which probe is mine; is an IDE holding it? |
+| probe serial and device node on Linux | gate items 2–5 | `lsusb -v -d VID:PID \| grep iSerial`, `ls -l /dev/bus/usb/BBB/DDD`, `lsusb -t` | is this a local device or USB/IP, and can this user open it? |
+| debug-port recovery path | gate 2 and 5 | none | boot-mode pin, connect-under-reset, or mass erase? |
 | target config / device string | probe needs it to attach | probe CLI | exact target name for this part |
 | register description file | naming registers | project or vendor dir | path, or "none" |
 | serial console: port, baud, framing | the cheapest text channel | `/dev/ttyACM*`, `/dev/ttyUSB*` | which port, what baud, is it the same cable as the probe? |
@@ -45,6 +47,10 @@ that sets them, not from a document that describes them. That is an implementati
 What the hardware *permits* is a spec fact and comes from the manual
 (`references/spec.md`); do not confuse the two, and when they disagree, say which one you
 are quoting.
+
+If `lsusb` sees the probe but the debug tool says no probe, the transport question is not
+answered. Check the device-node permission and whether the device sits on `vhci_hcd`
+(USB/IP) before touching the target.
 
 ## Record as an executable, not as a document
 
